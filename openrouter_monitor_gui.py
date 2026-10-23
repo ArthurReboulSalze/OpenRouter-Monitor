@@ -40,7 +40,33 @@ if sys.platform == 'win32':
         TRAY_AVAILABLE = False
 else:
     TOAST_AVAILABLE = False
-    TRAY_AVAILABLE = False
+    try:
+        # pystray picks its Linux backend at import time and raises non-ImportError
+        # exceptions when no display is reachable.
+        import pystray
+        from pystray import MenuItem as item, Menu
+        from PIL import Image
+        TRAY_AVAILABLE = True
+    except Exception:
+        TRAY_AVAILABLE = False
+
+def _linux_tray_host_available():
+    """Return True when a Linux tray icon can be shown, so minimizing never hides the window for good."""
+    if pystray.Icon.__module__.endswith('_appindicator'):
+        try:
+            from gi.repository import Gio, GLib
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            reply = bus.call_sync(
+                'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner',
+                GLib.Variant('(s)', ('org.kde.StatusNotifierWatcher',)), GLib.VariantType('(b)'),
+                Gio.DBusCallFlags.NONE, 1000, None)
+            return bool(reply.unpack()[0])
+        except Exception:
+            return False
+    return True
+
+if TRAY_AVAILABLE and sys.platform != 'win32':
+    TRAY_AVAILABLE = _linux_tray_host_available()
 
 if TOAST_AVAILABLE:
     class SafeToastNotifier(ToastNotifier):
@@ -74,7 +100,7 @@ from tkinter import simpledialog
 import customtkinter as ctk
 from dotenv import load_dotenv
 from model_catalog import MODEL_CATEGORIES, SORT_COLUMNS, enrich_model, fetch_catalog, filter_models, sort_models, finite_number
-from monitor_theme import BACKGROUND, SURFACE, SURFACE_RAISED, BORDER, MUTED, TEXT, AMBER, GOLD, GREEN, make_icon, HoverTip
+from monitor_theme import BACKGROUND, SURFACE, SURFACE_RAISED, BORDER, MUTED, TEXT, AMBER, GOLD, GREEN, UI_FONT, MONO_FONT, SYMBOL_FONT, make_icon, HoverTip
 
 load_dotenv()
 
@@ -83,7 +109,7 @@ load_dotenv()
 # ============================================================================
 
 APP_NAME = "OpenRouter Monitor"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 APP_AUTHOR = "Arthur Reboul Salze"
 BASE_URL = 'https://openrouter.ai/api/v1'
 MAX_PRICE = 5000.0
@@ -500,6 +526,51 @@ class WindowsUtils:
         except Exception:
             pass
 
+class LinuxUtils:
+    """XDG autostart entry, the Linux counterpart of the Windows Run registry key."""
+
+    AUTOSTART_FILE = Path(os.environ.get('XDG_CONFIG_HOME') or (Path.home() / '.config')) / 'autostart' / 'openrouter-monitor.desktop'
+
+    @staticmethod
+    def _launch_command():
+        if getattr(sys, 'frozen', False):
+            return f'"{sys.executable}"'
+        return f'"{sys.executable}" "{Path(sys.argv[0]).resolve()}"'
+
+    @staticmethod
+    def add_to_startup():
+        try:
+            LinuxUtils.AUTOSTART_FILE.parent.mkdir(parents=True, exist_ok=True)
+            LinuxUtils.AUTOSTART_FILE.write_text(
+                '[Desktop Entry]\n'
+                'Type=Application\n'
+                f'Name={APP_NAME}\n'
+                f'Exec={LinuxUtils._launch_command()}\n'
+                'Icon=openrouter-monitor\n'
+                'Terminal=false\n'
+                'X-GNOME-Autostart-enabled=true\n',
+                encoding='utf-8')
+            return True
+        except Exception as e:
+            logger.error(f"Failed to add to startup: {e}")
+            return False
+
+    @staticmethod
+    def remove_from_startup():
+        try:
+            LinuxUtils.AUTOSTART_FILE.unlink(missing_ok=True)
+            return True
+        except Exception as e:
+            logger.error(f"Failed to remove from startup: {e}")
+            return False
+
+    @staticmethod
+    def check_startup():
+        return LinuxUtils.AUTOSTART_FILE.exists()
+
+StartupUtils = WindowsUtils if sys.platform == 'win32' else LinuxUtils
+STARTUP_LABEL = 'Start with Windows' if sys.platform == 'win32' else 'Start at login'
+
 # ============================================================================
 # UPDATE CHECKER
 # ============================================================================
@@ -546,7 +617,7 @@ class SystemTray:
             else:
                 image = Image.new('RGB', (64, 64), color=HERMES_ORANGE)
             menu = pystray.Menu(
-                item('Open', self.on_open),
+                item('Open', self.on_open, default=True),
                 item('Show', self.on_show),
                 item('Hide', self.on_hide),
                 pystray.Menu.SEPARATOR,
@@ -585,7 +656,7 @@ class SystemTray:
         if not self.icon:
             return
         self.icon.menu = pystray.Menu(
-            item('Open', self.on_open),
+            item('Open', self.on_open, default=True),
             item('Show', self.on_show),
             item('Hide', self.on_hide),
             pystray.Menu.SEPARATOR,
@@ -627,7 +698,8 @@ class OpenRouterGUI:
             except Exception:
                 pass
 
-        self.root = ctk.CTk()
+        # On Linux the class names the window for the desktop entry's StartupWMClass.
+        self.root = ctk.CTk() if sys.platform == 'win32' else ctk.CTk(className='openrouter-monitor')
         self.root.title(f"{APP_NAME} v{APP_VERSION}")
         window_scale = self.root._get_window_scaling()
         screen_width = int(self.root.winfo_screenwidth() / window_scale)
@@ -639,7 +711,7 @@ class OpenRouterGUI:
         self.root.resizable(True, True)
         try:
             icon_path = APP_DIR / 'MEDIAS/openrouter-monitor.ico'
-            if icon_path.exists():
+            if sys.platform == 'win32' and icon_path.exists():
                 self.root.iconbitmap(str(icon_path))
         except Exception as e:
             logger.warning(f"Failed to set window icon: {e}")
@@ -704,16 +776,19 @@ class OpenRouterGUI:
         self.root.after(300, self._apply_window_branding)
 
         if config.get('start_minimized', False):
-            self.hide_window()
+            # Without a tray icon a withdrawn window could not be brought back.
+            if TRAY_AVAILABLE and config.get('minimize_to_tray', True):
+                self.hide_window()
+            else:
+                self.root.iconify()
 
         if TRAY_AVAILABLE and config.get('minimize_to_tray', True):
             self._system_tray = SystemTray(self)
             self._system_tray.run()
 
-        if sys.platform == 'win32':
-            config.set('auto_start', WindowsUtils.check_startup())
-            if self._system_tray:
-                self._system_tray.refresh_menu()
+        config.set('auto_start', StartupUtils.check_startup())
+        if self._system_tray:
+            self._system_tray.refresh_menu()
 
         self._refresh_tray_tooltip()
 
@@ -745,7 +820,7 @@ class OpenRouterGUI:
                     self._window_icon = ImageTk.PhotoImage(image)
                 self.root.iconphoto(True, self._window_icon)
             icon_path = APP_DIR / 'MEDIAS/openrouter-monitor.ico'
-            if icon_path.exists():
+            if sys.platform == 'win32' and icon_path.exists():
                 self.root.iconbitmap(str(icon_path))
             if sys.platform == 'win32':
                 self.root.update_idletasks()
@@ -961,6 +1036,9 @@ class OpenRouterGUI:
 
         self.list_canvas.bind('<Button-1>', self._on_canvas_click)
         self.list_canvas.bind('<MouseWheel>', self._on_canvas_mousewheel)
+        # X11 Tk reports wheel motion as buttons 4 and 5 instead of <MouseWheel>.
+        self.list_canvas.bind('<Button-4>', lambda _e: self.list_canvas.yview_scroll(-1, 'units'))
+        self.list_canvas.bind('<Button-5>', lambda _e: self.list_canvas.yview_scroll(1, 'units'))
         self.list_canvas.bind('<Configure>', lambda _e: self._redraw_if_needed())
         self.list_canvas.bind('<Motion>', self._on_canvas_motion)
         self.list_canvas.bind('<Leave>', self._on_canvas_leave)
@@ -1506,17 +1584,18 @@ class OpenRouterGUI:
             position = right
         for button, key in self.header_btns:
             left, right = self._column_bounds[key]
-            button.configure(width=max(1, (right - left) / scale - 2))
-            button.place(x=left / scale, y=3)
+            # Linux Tk rejects fractional screen distances such as "34.0".
+            button.configure(width=max(1, round((right - left) / scale - 2)))
+            button.place(x=round(left / scale), y=3)
         if getattr(self, '_font_scale', None) != scale:
             self._font_scale = scale
             self._table_fonts = {
-                'normal': tkfont.Font(family='Segoe UI', size=-round(13 * scale)),
-                'name': tkfont.Font(family='Segoe UI', size=-round(14 * scale), weight='bold'),
-                'id': tkfont.Font(family='Consolas', size=-round(12 * scale)),
-                'price': tkfont.Font(family='Segoe UI', size=-round(12 * scale), weight='bold'),
-                'date': tkfont.Font(family='Segoe UI', size=-round(12 * scale)),
-                'star': tkfont.Font(family='Segoe UI Symbol', size=-round(24 * scale)),
+                'normal': tkfont.Font(family=UI_FONT, size=-round(13 * scale)),
+                'name': tkfont.Font(family=UI_FONT, size=-round(14 * scale), weight='bold'),
+                'id': tkfont.Font(family=MONO_FONT, size=-round(12 * scale)),
+                'price': tkfont.Font(family=UI_FONT, size=-round(12 * scale), weight='bold'),
+                'date': tkfont.Font(family=UI_FONT, size=-round(12 * scale)),
+                'star': tkfont.Font(family=SYMBOL_FONT, size=-round(24 * scale)),
             }
 
     def _ellipsize(self, text, max_width, font):
@@ -1542,7 +1621,7 @@ class OpenRouterGUI:
             height / 2,
             text=text,
             fill=MUTED,
-            font=('Segoe UI', 12)
+            font=(UI_FONT, 12)
         )
         self.list_canvas.configure(scrollregion=(0, 0, width, height))
 
@@ -1736,11 +1815,10 @@ class OpenRouterGUI:
 
     def toggle_startup_setting(self):
         new_state = not config.get('auto_start', False)
-        if sys.platform == 'win32':
-            if new_state:
-                WindowsUtils.add_to_startup()
-            else:
-                WindowsUtils.remove_from_startup()
+        if new_state:
+            StartupUtils.add_to_startup()
+        else:
+            StartupUtils.remove_from_startup()
         config.set('auto_start', new_state)
         config.set('start_with_windows', new_state)
         config.set('start_minimized', new_state)
@@ -1903,7 +1981,7 @@ class SettingsDialog:
         self.top.protocol('WM_DELETE_WINDOW', self._on_close_dialog)
         try:
             icon_path = APP_DIR / 'MEDIAS/openrouter-monitor.ico'
-            if icon_path.exists():
+            if sys.platform == 'win32' and icon_path.exists():
                 self.top.iconbitmap(str(icon_path))
         except Exception as e:
             logger.debug(f"Failed to set settings icon: {e}")
@@ -1970,7 +2048,7 @@ class SettingsDialog:
 
         ctk.CTkCheckBox(
             toggles,
-            text='Start with Windows and launch minimized',
+            text=f'{STARTUP_LABEL} and launch minimized',
             variable=self.auto_start_var,
             text_color='white',
             fg_color=HERMES_ORANGE,
@@ -2038,11 +2116,11 @@ class SettingsDialog:
         try:
             old_auto_start = self.config.get('auto_start', False)
             new_auto_start = self.auto_start_var.get()
-            if old_auto_start != new_auto_start and sys.platform == 'win32':
+            if old_auto_start != new_auto_start:
                 if new_auto_start:
-                    WindowsUtils.add_to_startup()
+                    StartupUtils.add_to_startup()
                 else:
-                    WindowsUtils.remove_from_startup()
+                    StartupUtils.remove_from_startup()
 
             self.config.set('auto_start', new_auto_start)
             self.config.set('start_with_windows', new_auto_start)

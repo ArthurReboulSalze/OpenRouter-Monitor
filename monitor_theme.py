@@ -1,6 +1,7 @@
 """Small vector-style UI icons for the supplied dark and amber design."""
 
 import math
+import sys
 import tkinter as tk
 
 import customtkinter as ctk
@@ -15,6 +16,12 @@ TEXT = "#eef1f4"
 AMBER = "#ff9b21"
 GOLD = "#ffd66b"
 GREEN = "#22d77c"
+
+# Segoe UI and Consolas ship with Windows; DejaVu is present on nearly every Linux desktop.
+if sys.platform == "win32":
+    UI_FONT, MONO_FONT, SYMBOL_FONT = "Segoe UI", "Consolas", "Segoe UI Symbol"
+else:
+    UI_FONT, MONO_FONT, SYMBOL_FONT = "DejaVu Sans", "DejaVu Sans Mono", "DejaVu Sans"
 
 
 class HoverTip:
@@ -40,7 +47,7 @@ class HoverTip:
         self.window = tk.Toplevel(self.widget)
         self.window.overrideredirect(True)
         tk.Label(self.window, text=text, bg=SURFACE_RAISED, fg=TEXT, justify='left',
-                 font=('Segoe UI', 10), wraplength=460, padx=12, pady=9,
+                 font=(UI_FONT, 10), wraplength=460, padx=12, pady=9,
                  highlightthickness=1, highlightbackground=BORDER).pack()
         self.window.update_idletasks()
         x = max(0, min(x + 14, self.widget.winfo_screenwidth() - self.window.winfo_width()))

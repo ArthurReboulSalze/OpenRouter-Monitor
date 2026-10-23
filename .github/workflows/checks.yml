@@ -1,4 +1,4 @@
-name: Python checks (Windows)
+name: Python checks
 
 on:
   push:
@@ -12,7 +12,10 @@ permissions:
 
 jobs:
   catalog-tests:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - name: Check out sources

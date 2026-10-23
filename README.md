@@ -1,20 +1,40 @@
 # OpenRouter Monitor
 
 <p align="center">
-  <img src="OpenRouter_Monitor_SC.png" alt="OpenRouter Monitor v1.1.0 application preview" width="1076">
+  <img src="OpenRouter_Monitor_SC.png" alt="OpenRouter Monitor application preview" width="1076">
 </p>
 
-A Windows desktop app for browsing OpenRouter models across output categories, comparing prices, tracking credits, and copying the exact model identifier with one click.
+A desktop app for Windows and Linux for browsing OpenRouter models across output categories, comparing prices, tracking credits, and copying the exact model identifier with one click.
 
 ## Download
 
-[Download OpenRouter Monitor v1.1.0 for Windows](https://github.com/ArthurReboulSalze/OpenRouter-Monitor/releases/tag/v1.1.0).
+[Download OpenRouter Monitor v1.2.0](https://github.com/ArthurReboulSalze/OpenRouter-Monitor/releases/tag/v1.2.0) for Windows or Linux. Python is not required for the executables. Your existing settings and favorites are reused automatically.
 
-Extract the portable ZIP and run **OpenRouter Monitor.exe**. Python is not required for the executable. Your existing settings and favorites are reused automatically.
+### Windows
+
+Extract the portable ZIP and run **OpenRouter Monitor.exe**, or run the standalone `.exe` directly.
+
+### Linux (x86_64)
+
+- **Debian, Ubuntu and derivatives**: install the `.deb` package, then launch **OpenRouter Monitor** from the applications menu.
+
+  ```bash
+  sudo apt install ./openrouter-monitor_1.2.0_amd64.deb
+  ```
+
+- **Any distribution**: extract the portable archive and run `./install.sh` to add the app to your menu for the current user (no root needed), or run `./openrouter-monitor` directly. `./install.sh --uninstall` removes it.
+
+  ```bash
+  tar xzf OpenRouter-Monitor-v1.2.0-linux-x86_64.tar.gz
+  cd OpenRouter-Monitor-v1.2.0-linux-x86_64
+  ./install.sh
+  ```
+
+The Linux build needs glibc 2.39 or newer (Debian 13, Ubuntu 24.04, Fedora 40 or later). It is tested on Debian 13 with KDE Plasma.
 
 ## Features
 
-- Dark and amber UI based on the supplied design, with the new Windows application and tray icon
+- Dark and amber UI based on the supplied design, with the application and tray icon on Windows and Linux
 - Fast model listing with search, a clear button, sorting, and favorites
 - Category selector: Text, Image, Video, Speech, Decisions, Embeddings, Rerank, Transcription, and Audio
 - Official OpenRouter popularity ranking and sortable model addition dates
@@ -24,11 +44,11 @@ Extract the portable ZIP and run **OpenRouter Monitor.exe**. Python is not requi
 - Credit usage and remaining credit display
 - Local cache for fast startup
 - System tray integration with credit summary tooltip
-- Simple settings dialog for startup, tray behavior, and credit refresh timer
+- Simple settings dialog for start at login, tray behavior, and credit refresh timer
 
 ## Requirements
 
-- Windows 10 or Windows 11
+- Windows 10 or Windows 11, or a 64-bit Linux desktop
 - Python 3.10+ to run from source
 - An OpenRouter API key for live account credit data (model browsing works without a key)
 
@@ -40,7 +60,15 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Create your local environment file:
+On Linux, install Tk and, for the tray menu, PyGObject with AppIndicator from your distribution first. On Debian or Ubuntu:
+
+```bash
+sudo apt install python3-tk python3-venv python3-gi gir1.2-ayatanaappindicator3-0.1
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Create your local environment file (`cp` instead of `copy` on Linux):
 
 ```bash
 copy .env.example .env
@@ -60,26 +88,39 @@ A key saved in Settings takes precedence over the `.env` default. Your existing 
 python run.py
 ```
 
-## Build the Windows Executable
+## Build the Executables
+
+`build.py` builds for the platform it runs on.
 
 ```bash
 pip install pyinstaller
 python build.py
 ```
 
-Output:
+Windows output:
 
 ```text
 dist/OpenRouter Monitor.exe
 ```
 
+Linux output (run it from the virtual environment above; `dpkg-deb` builds the package):
+
+```text
+dist/openrouter-monitor
+dist/OpenRouter-Monitor-v1.2.0-linux-x86_64.tar.gz
+dist/openrouter-monitor_1.2.0_amd64.deb
+```
+
+The Linux executable needs the glibc version of the machine that built it, or newer, so build on the oldest distribution you want to support.
+
 ## Main Files
 
 - `openrouter_monitor_gui.py` - main application
 - `run.py` - local launcher
-- `build.py` - PyInstaller build script
-- `OpenRouter Monitor.spec` - PyInstaller spec file
-- `installer.iss` - Inno Setup installer script
+- `build.py` - PyInstaller build script for Windows and Linux
+- `OpenRouter Monitor.spec` - PyInstaller spec file (Windows)
+- `installer.iss` - Inno Setup installer script (Windows)
+- `packaging/linux/` - Linux desktop entry and per-user install script
 
 ## How To Use
 
@@ -103,8 +144,11 @@ dist/OpenRouter Monitor.exe
 User data is stored in:
 
 ```text
-%USERPROFILE%\.openrouter_monitor\
+%USERPROFILE%\.openrouter_monitor\     (Windows)
+~/.openrouter_monitor/                 (Linux)
 ```
+
+On Linux, **Start at login** creates `~/.config/autostart/openrouter-monitor.desktop`.
 
 Important files:
 
@@ -123,7 +167,7 @@ Important files:
 - Prices shown for offers already reflect the current catalog price; the discount is informational and is not applied a second time
 - Speech input may be billed per million characters. Video, transcription, and reranking use other billing units: the table shows **See rates** and the chevron opens their full pricing
 - Live credit information depends on the OpenRouter endpoints available for your key
-- The project is designed for Windows and the UI is optimized for that environment
+- On Linux the tray icon uses StatusNotifier (AppIndicator). KDE Plasma supports it out of the box; GNOME needs the AppIndicator extension. Without a tray, minimizing keeps the window in the taskbar instead of hiding it
 
 ## Validation
 
@@ -132,4 +176,4 @@ python -m unittest discover -s tests -v
 python -m py_compile openrouter_monitor_gui.py model_catalog.py monitor_theme.py build.py
 ```
 
-GitHub Actions runs the catalog tests and Python compilation checks on Windows for pushes, pull requests, and version tags. GUI and executable smoke checks are performed locally on Windows.
+GitHub Actions runs the catalog tests and Python compilation checks on Windows and Linux for pushes, pull requests, and version tags. GUI and executable smoke checks are performed locally on Windows and on Debian 13.

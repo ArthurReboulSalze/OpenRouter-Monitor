@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRouter Monitor
+GenericName=AI Model Browser
+Comment=Browse OpenRouter models, compare prices and track credits
+Exec=openrouter-monitor
+Icon=openrouter-monitor
+Terminal=false
+Categories=Utility;Development;Network;
+Keywords=OpenRouter;AI;LLM;models;prices;credits;
+StartupWMClass=openrouter-monitor
