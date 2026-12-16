@@ -82,6 +82,13 @@ class CatalogTests(unittest.TestCase):
         <span class="text-positive-text">50% off</span>'''
         self.assertEqual(catalog.parse_promotions(html), {"vendor/one": 25, "vendor/two": 50})
 
+    def test_promotion_parser_reads_div_badges_without_headings(self):
+        html = '''<div data-testid="model-list-item"><a href="/vendor"><img></a>
+        <a href="/vendor/one"><span><span>Vendor: One</span></span></a><span> </span>
+        <div class="bg-positive/12 text-positive-text">90% off</div><div><br>tokens</div></div>
+        <div class="text-positive-text">10% off</div>'''
+        self.assertEqual(catalog.parse_promotions(html), {"vendor/one": 90})
+
     def test_promotion_parser_detects_changed_markup(self):
         with self.assertRaises(ValueError):
             catalog.parse_promotions("<html>Unavailable</html>")

@@ -2,7 +2,7 @@
 ; Creates a professional Windows installer
 
 #define MyAppName "OpenRouter Monitor"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "Arthur Reboul Salze"
 #define MyAppURL "https://github.com/ArthurReboulSalze/OpenRouter-Monitor"
 #define MyAppExeName "OpenRouter Monitor.exe"

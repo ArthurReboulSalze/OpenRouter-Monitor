@@ -8,7 +8,7 @@ A desktop app for Windows and Linux for browsing OpenRouter models across output
 
 ## Download
 
-[Download OpenRouter Monitor v1.2.0](https://github.com/ArthurReboulSalze/OpenRouter-Monitor/releases/tag/v1.2.0) for Windows or Linux. Python is not required for the executables. Your existing settings and favorites are reused automatically.
+[Download OpenRouter Monitor v1.2.1](https://github.com/ArthurReboulSalze/OpenRouter-Monitor/releases/tag/v1.2.1) for Windows or Linux. Python is not required for the executables. Your existing settings and favorites are reused automatically.
 
 ### Windows
 
@@ -19,14 +19,14 @@ Extract the portable ZIP and run **OpenRouter Monitor.exe**, or run the standalo
 - **Debian, Ubuntu and derivatives**: install the `.deb` package, then launch **OpenRouter Monitor** from the applications menu.
 
   ```bash
-  sudo apt install ./openrouter-monitor_1.2.0_amd64.deb
+  sudo apt install ./openrouter-monitor_1.2.1_amd64.deb
   ```
 
 - **Any distribution**: extract the portable archive and run `./install.sh` to add the app to your menu for the current user (no root needed), or run `./openrouter-monitor` directly. `./install.sh --uninstall` removes it.
 
   ```bash
-  tar xzf OpenRouter-Monitor-v1.2.0-linux-x86_64.tar.gz
-  cd OpenRouter-Monitor-v1.2.0-linux-x86_64
+  tar xzf OpenRouter-Monitor-v1.2.1-linux-x86_64.tar.gz
+  cd OpenRouter-Monitor-v1.2.1-linux-x86_64
   ./install.sh
   ```
 
@@ -107,8 +107,8 @@ Linux output (run it from the virtual environment above; `dpkg-deb` builds the p
 
 ```text
 dist/openrouter-monitor
-dist/OpenRouter-Monitor-v1.2.0-linux-x86_64.tar.gz
-dist/openrouter-monitor_1.2.0_amd64.deb
+dist/OpenRouter-Monitor-v1.2.1-linux-x86_64.tar.gz
+dist/openrouter-monitor_1.2.1_amd64.deb
 ```
 
 The Linux executable needs the glibc version of the machine that built it, or newer, so build on the oldest distribution you want to support.
@@ -165,7 +165,7 @@ Important files:
 - Addition dates are OpenRouter's `created` timestamps displayed in UTC
 - Promotions come from [OpenRouter's discounted model collection](https://openrouter.ai/collections/discounted-models). The collection may list only a subset of active offers. Badges are rechecked on catalog refresh and expire after 24 hours in a cached catalog
 - Prices shown for offers already reflect the current catalog price; the discount is informational and is not applied a second time
-- Speech input may be billed per million characters. Video, transcription, and reranking use other billing units: the table shows **See rates** and the chevron opens their full pricing
+- Speech input may be billed per million characters. Image, video, transcription, and reranking models can use other billing units: the table shows **See rates** and the chevron opens their full pricing
 - Live credit information depends on the OpenRouter endpoints available for your key
 - On Linux the tray icon uses StatusNotifier (AppIndicator). KDE Plasma supports it out of the box; GNOME needs the AppIndicator extension. Without a tray, minimizing keeps the window in the taskbar instead of hiding it
 

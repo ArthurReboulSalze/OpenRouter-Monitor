@@ -13,7 +13,7 @@ from pathlib import Path
 
 # Configuration
 APP_NAME = "OpenRouter Monitor"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 MAIN_SCRIPT = "openrouter_monitor_gui.py"
 ICON_FILE = "MEDIAS/openrouter-monitor.ico"
 LOGO_FILE = "MEDIAS/Emblème néon doré sur badge sombre.png"

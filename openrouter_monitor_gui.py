@@ -109,7 +109,7 @@ load_dotenv()
 # ============================================================================
 
 APP_NAME = "OpenRouter Monitor"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 APP_AUTHOR = "Arthur Reboul Salze"
 BASE_URL = 'https://openrouter.ai/api/v1'
 MAX_PRICE = 5000.0
@@ -274,6 +274,13 @@ def normalize_model(model):
         normalized['input_color'] = normalized['output_color'] = MUTED
         normalized['input_price'] = normalized['output_price'] = None
     elif set(normalized['output_modalities']).intersection({'transcription', 'rerank'}) and 'text' not in normalized['output_modalities']:
+        normalized['input_text'] = 'See rates'
+        normalized['output_text'] = '—'
+        normalized['input_color'] = normalized['output_color'] = MUTED
+        normalized['input_price'] = normalized['output_price'] = None
+    elif (inp == 0 and out == 0 and not normalized['id'].endswith(':free')
+          and set(normalized['output_modalities']) != {'text'}):
+        # Zero token prices on media models mean per-image or per-request billing, not free.
         normalized['input_text'] = 'See rates'
         normalized['output_text'] = '—'
         normalized['input_color'] = normalized['output_color'] = MUTED

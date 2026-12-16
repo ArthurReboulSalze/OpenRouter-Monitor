@@ -131,44 +131,44 @@ def sort_models(models, column, reverse=False, favorites=None):
 
 
 class PromotionParser(HTMLParser):
-    """Read model headings and their explicit discount badges, ignoring descriptions."""
+    """Attach each discount badge to the model link preceding it, ignoring descriptions.
+
+    Only the link path and the badge color class are read, so tag changes on the page do not matter.
+    """
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.promotions = {}
         self.current_model = None
-        self.anchor = None
+        self.badge_tag = None
         self.badge_depth = 0
         self.badge_text = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "a":
-            self.anchor = attrs.get("href")
-        elif tag == "h3" and self.anchor:
-            path = unquote(urlsplit(self.anchor).path).strip("/")
+            path = unquote(urlsplit(attrs.get("href") or "").path).strip("/")
             if len(path.split("/")) == 2:
                 self.current_model = path
-        if tag == "span":
-            if self.badge_depth:
-                self.badge_depth += 1
-            elif self.current_model and "text-positive-text" in attrs.get("class", "").split():
-                self.badge_depth = 1
-                self.badge_text = []
+        if self.badge_depth:
+            self.badge_depth += tag == self.badge_tag
+        elif self.current_model and "text-positive-text" in (attrs.get("class") or "").split():
+            self.badge_tag = tag
+            self.badge_depth = 1
+            self.badge_text = []
 
     def handle_data(self, data):
         if self.badge_depth:
             self.badge_text.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "a":
-            self.anchor = None
-        elif tag == "span" and self.badge_depth:
+        if self.badge_depth and tag == self.badge_tag:
             self.badge_depth -= 1
             if not self.badge_depth:
                 match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s+off\s*", "".join(self.badge_text), re.I)
                 if match and 0 < float(match[1]) <= 100:
                     self.promotions[self.current_model] = float(match[1])
+                    self.current_model = None
 
 
 def parse_promotions(html):
